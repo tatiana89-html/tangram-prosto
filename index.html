@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#f7f1e3">
+<title>Танграм — собери квадрат! Игра для детей</title>
+<style>
+  :root{
+    --wood-dark:#8a5a28; --paper:#f7f1e3; --ink:#4a3520;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    margin:0; overflow:hidden; overscroll-behavior:none;
+    background:radial-gradient(120% 100% at 50% 0%, #fdf9ef 0%, var(--paper) 55%, #efe4c8 100%);
+    font-family:"Comic Sans MS","Comic Sans","Segoe UI",system-ui,-apple-system,sans-serif;
+    color:var(--ink);
+    display:flex; flex-direction:column;
+    height:100vh; height:100dvh;
+    user-select:none; -webkit-user-select:none;
+  }
+  header{
+    display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px;
+    padding:8px 12px 4px;
+  }
+  h1{margin:0; font-size:clamp(1.15rem, 4.5vw, 1.6rem); letter-spacing:.5px;}
+  h1 .em{filter:drop-shadow(0 2px 2px rgba(0,0,0,.15));}
+  .hud{display:flex; gap:6px; flex-wrap:wrap; margin-left:auto;}
+  .pill{
+    background:#fff; border:2px solid #e2d3ac; border-radius:999px;
+    padding:4px 12px; font-size:clamp(.85rem, 3vw, 1rem); font-weight:bold;
+    white-space:nowrap;
+  }
+  .pill.best{color:#a86a00;}
+  .btns{display:flex; gap:6px; flex-wrap:wrap; width:100%; justify-content:center;}
+  button{
+    font-family:inherit; font-weight:bold; font-size:clamp(.9rem, 3.4vw, 1.05rem);
+    color:var(--ink); background:#fff;
+    border:2px solid #e2d3ac; border-radius:999px;
+    padding:8px 14px; min-height:44px; cursor:pointer;
+    transition:transform .08s, box-shadow .12s, background .12s;
+    box-shadow:0 2px 0 #d9c99b;
+  }
+  button:active{transform:translateY(2px) scale(.98); box-shadow:none;}
+  button.icon{min-width:46px; padding:8px 10px; font-size:1.15rem;}
+  #hintBtn.on{background:#ffe98a; border-color:#e6c34a;}
+  #soundBtn.off{opacity:.55;}
+  main{flex:1; position:relative; min-height:0;}
+  canvas{position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none;}
+  #tip{
+    position:absolute; left:50%; bottom:62px; transform:translateX(-50%);
+    background:rgba(255,255,255,.92); border:2px solid #e2d3ac; border-radius:16px;
+    padding:8px 14px; font-size:clamp(.8rem, 3.2vw, .95rem); text-align:center;
+    max-width:92%; pointer-events:none; transition:opacity .5s;
+  }
+  #tip.hide{opacity:0;}
+  #vkBtn{
+    position:absolute; left:50%; bottom:8px; transform:translateX(-50%);
+    display:inline-flex; align-items:center; gap:8px;
+    background:#0077FF; color:#fff; text-decoration:none;
+    font-family:inherit; font-weight:bold; font-size:clamp(.85rem, 3.2vw, 1rem);
+    padding:9px 18px; border-radius:999px;
+    box-shadow:0 3px 0 #0059b3, 0 4px 12px rgba(0,80,180,.25);
+    z-index:4; touch-action:manipulation; white-space:nowrap;
+    transition:transform .08s, box-shadow .12s;
+  }
+  #vkBtn:active{ transform:translateX(-50%) translateY(2px); box-shadow:0 1px 0 #0059b3; }
+  .vk-badge{
+    background:#fff; color:#0077FF; border-radius:8px;
+    font-size:.82em; padding:2px 6px; line-height:1.2; letter-spacing:.5px;
+  }
+  #winOverlay{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    background:rgba(250,244,225,.55); backdrop-filter:blur(3px);
+    opacity:0; pointer-events:none; transition:opacity .35s; z-index:5;
+  }
+  #winOverlay.show{opacity:1; pointer-events:auto;}
+  .win-card{
+    background:#fff; border:3px solid #f0c445; border-radius:24px;
+    padding:26px 30px; text-align:center; max-width:88%;
+    box-shadow:0 12px 40px rgba(120,80,20,.25);
+    transform:scale(.7); transition:transform .35s cubic-bezier(.2,1.6,.4,1);
+  }
+  #winOverlay.show .win-card{transform:scale(1);}
+  .win-card h2{margin:0 0 8px; font-size:clamp(1.5rem, 7vw, 2.2rem); color:#e8a400;}
+  .win-card p{margin:6px 0; font-size:clamp(1rem, 4vw, 1.15rem);}
+  .win-card .record{color:#d43b2a; font-weight:bold;}
+  #againBtn{
+    margin-top:14px; background:#ffe98a; border-color:#e6c34a;
+    font-size:clamp(1rem, 4.5vw, 1.2rem); padding:12px 26px;
+  }
+  button{touch-action:manipulation;}
+  @media (max-width:480px){
+    header{padding:6px 8px 2px; gap:4px 6px;}
+    .pill{padding:3px 9px;}
+    button{padding:7px 10px; min-height:40px;}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="em">🧩</span> Танграм</h1>
+  <div class="hud">
+    <span class="pill" id="progress">Собрано: 0 / 7</span>
+    <span class="pill" id="timer">⏱ 0:00</span>
+    <span class="pill best" id="best" style="display:none"></span>
+  </div>
+  <div class="btns">
+    <button id="hintBtn" class="on" aria-label="Подсказка">💡 Подсказка</button>
+    <button id="rotL" class="icon" aria-label="Повернуть влево">↺</button>
+    <button id="rotR" class="icon" aria-label="Повернуть вправо">↻</button>
+    <button id="restart" aria-label="Начать заново">🔄 Заново</button>
+    <button id="soundBtn" class="icon" aria-label="Звук">🔊</button>
+  </div>
+</header>
+<main id="main">
+  <canvas id="cv"></canvas>
+  <div id="tip">Перетащи фигурку в рамку 🖐<br>Нажми на фигурку — и она повернётся!</div>
+  <a id="vkBtn" href="https://vk.ru/repetitor_online_nachalka" target="_blank" rel="noopener" aria-label="Группа ВКонтакте">
+    <span class="vk-badge">VK</span> Мы ВКонтакте
+  </a>
+  <div id="winOverlay">
+    <div class="win-card">
+      <h2>🎉 Молодец!</h2>
+      <p>Ты собрал квадрат!</p>
+      <p>Время: <b id="winTime">0:00</b> <span class="record" id="winRecord" style="display:none">🏆 Новый рекорд!</span></p>
+      <button id="againBtn">Играть ещё раз</button>
+    </div>
+  </div>
+</main>
+
+<script>
+'use strict';
+/* ================= GEOMETRY ================= */
+/* Base pieces in math coords (y-up). Square side = 8 units. */
+const BASE = {
+  big:   [[0,0],[8,0],[4,4]],
+  med:   [[0,0],[4,0],[4,4]],
+  sq:    [[2,0],[4,2],[2,4],[0,2]],
+  small: [[0,0],[4,0],[2,2]],
+  para:  [[0,0],[4,0],[6,2],[2,2]]
+};
+const SYM = { big:360, med:360, small:360, sq:90, para:180 };
+
+/* Verified classic solution (math y-up, 8x8) — see scripts/verify_tangram.py */
+const LEVEL = [
+  {shape:'big',   color:'#43b649', dark:'#2e8f38', target:[[0,8],[8,8],[4,4]]},          // зелёный
+  {shape:'big',   color:'#f78e1e', dark:'#d8720c', target:[[0,0],[0,8],[4,4]]},          // оранжевый
+  {shape:'med',   color:'#ee4036', dark:'#c62f26', target:[[4,0],[8,0],[8,4]]},          // красный
+  {shape:'sq',    color:'#ffd23f', dark:'#ddab00', target:[[4,4],[6,2],[8,4],[6,6]]},    // жёлтый
+  {shape:'small', color:'#a03a2c', dark:'#7f2c20', target:[[6,6],[8,8],[8,4]]},          // тёмно-красный
+  {shape:'small', color:'#6a4fc9', dark:'#523aa8', target:[[2,2],[6,2],[4,4]]},          // фиолетовый
+  {shape:'para',  color:'#3a7bd5', dark:'#2b5fae', target:[[0,0],[4,0],[6,2],[2,2]]}     // синий
+];
+
+const centroid = p => [p.reduce((s,v)=>s+v[0],0)/p.length, p.reduce((s,v)=>s+v[1],0)/p.length];
+const ROT_STEP = 45, SNAP_DIST = 0.9;
+
+function rotPts(pts, deg){
+  const a = deg*Math.PI/180, c = Math.cos(a), s = Math.sin(a);
+  return pts.map(([x,y]) => [x*c - y*s, x*s + y*c]);
+}
+function sameSet(a, b, tol=1e-6){
+  if(a.length !== b.length) return false;
+  const used = new Array(b.length).fill(false);
+  for(const va of a){
+    let f = false;
+    for(let j=0;j<b.length;j++){
+      if(!used[j] && Math.abs(va[0]-b[j][0])<tol && Math.abs(va[1]-b[j][1])<tol){ used[j]=true; f=true; break; }
+    }
+    if(!f) return false;
+  }
+  return true;
+}
+
+/* Build pieces: local y-down polygon centered on centroid + slot data */
+function buildPieces(){
+  const local = {};
+  for(const k in BASE){
+    const c = centroid(BASE[k]);
+    local[k] = BASE[k].map(([x,y]) => [x-c[0], -(y-c[1])]);   // y-down, around (0,0)
+  }
+  return LEVEL.map(d => {
+    const tAbs  = d.target.map(([x,y]) => [x, 8-y]);          // y-down absolute slot
+    const tc    = centroid(tAbs);
+    const tLoc  = tAbs.map(([x,y]) => [x-tc[0], y-tc[1]]);
+    let tRot = null;
+    for(let k=0;k<8;k++){
+      if(sameSet(rotPts(local[d.shape], k*45), tLoc)){ tRot = k*45; break; }
+    }
+    return {
+      shape:d.shape, color:d.color, dark:d.dark,
+      local: local[d.shape].map(v=>v.slice()),
+      targetAbs: tAbs, tx:tc[0], ty:tc[1], tRot,
+      sym: SYM[d.shape],
+      x:0, y:0, rot:0, locked:false, wiggle:0, flash:0, anim:null
+    };
+  });
+}
+
+/* ================= STATE ================= */
+const pieces = buildPieces();
+const view = { w:0, h:0, S:60, ox:0, oy:0 };
+let selected = null, dragPiece = null, dragId = null;
+let grabDX = 0, grabDY = 0, downX = 0, downY = 0, moved = false;
+let hintOn = true, muted = false;
+let startTime = null, winTime = null, playing = false;
+let confetti = [];
+let bestMs = null;
+try{ const b = localStorage.getItem('tangramBest'); if(b) bestMs = +b; }catch(e){}
+
+/* ================= SOUND (WebAudio, no files) ================= */
+let AC = null;
+function ac(){
+  if(!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+  if(AC.state === 'suspended') AC.resume();
+  return AC;
+}
+function tone(f, t0, dur, type, vol){
+  if(muted) return;
+  try{
+    const a = ac(), o = a.createOscillator(), g = a.createGain(), t = a.currentTime + t0;
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(a.destination);
+    o.start(t); o.stop(t + dur + 0.05);
+  }catch(e){}
+}
+const sPick = () => tone(420, 0, .07, 'sine', .08);
+const sRot  = () => tone(660, 0, .05, 'triangle', .06);
+const sSnap = () => { tone(587, 0, .1, 'triangle', .12); tone(880, .1, .14, 'triangle', .12); };
+const sNo   = () => tone(170, 0, .1, 'sine', .09);
+const sWin  = () => { [523,659,784,1046].forEach((f,i)=>tone(f, i*.13, .24, 'triangle', .12)); tone(1318, .55, .45, 'triangle', .1); };
+
+/* ================= LAYOUT / SCATTER ================= */
+function pieceBBox(p, S){
+  const rp = rotPts(p.local, p.rot);
+  const xs = rp.map(v=>v[0]), ys = rp.map(v=>v[1]);
+  return { w:(Math.max(...xs)-Math.min(...xs))*S, h:(Math.max(...ys)-Math.min(...ys))*S };
+}
+function randomRot(p){
+  for(let i=0;i<12;i++){
+    const r = Math.floor(Math.random()*8)*45;
+    if(((r - p.tRot) % p.sym + p.sym) % p.sym !== 0) return r;
+  }
+  return (p.tRot + 45) % 360;
+}
+function layout(){
+  const m = document.getElementById('main');
+  const dpr = window.devicePixelRatio || 1;
+  view.w = m.clientWidth; view.h = m.clientHeight;
+  const cv = document.getElementById('cv');
+  cv.width = Math.round(view.w * dpr); cv.height = Math.round(view.h * dpr);
+  const portrait = view.h > view.w * 1.05;
+  let S = portrait ? (view.w - 24)/8 : Math.min((view.h - 24)/8, (view.w - 24)/8);
+  S = Math.min(S, 96);
+  let pack = null;
+  for(let i=0;i<40;i++){
+    pack = tryPack(S, portrait, false);
+    if(pack) break;
+    S *= 0.93;
+  }
+  if(!pack) pack = tryPack(S, portrait, true);   // tiny screen: place anyway
+  view.S = S;
+  view.ox = pack.ox; view.oy = pack.oy;
+}
+function tryPack(S, portrait, force){
+  const TW = 8*S, gap = Math.max(6, .3*S);
+  const free = pieces.filter(p=>!p.locked);
+  if(!free.length) return {ox:(view.w-TW)/2, oy:(view.h-TW)/2};
+  if(portrait){
+    const ox = (view.w - TW)/2;
+    const oy = Math.max(10, Math.min(20, view.h*.03));
+    let cx = 8, cy = oy + TW + gap, rowH = 0;
+    const sorted = free.slice().sort((a,b)=>pieceBBox(b,S).h - pieceBBox(a,S).h);
+    for(const p of sorted){
+      const bb = pieceBBox(p, S);
+      if(cx + bb.w > view.w - 8 && cx > 8){ cx = 8; cy += rowH + gap; rowH = 0; }
+      p.x = (cx + bb.w/2 - ox)/S;
+      p.y = (cy + bb.h/2 - oy)/S;
+      cx += bb.w + gap; rowH = Math.max(rowH, bb.h);
+    }
+    if(!force && cy + rowH > view.h - 8) return null;
+    return {ox, oy};
+  }else{
+    const oy = (view.h - TW)/2;
+    const ox = (view.w - TW)/2;
+    const colW = [ox - gap - 8, view.w - (ox + TW) - gap - 8];
+    if(!force && colW[0] < 1.2*S && colW[1] < 1.2*S) return null;
+    const budget = view.h - 14;
+    const cols = [{used:10, list:[]}, {used:10, list:[]}];
+    const sorted = free.slice().sort((a,b)=>pieceBBox(b,S).h - pieceBBox(a,S).h);
+    for(const p of sorted){
+      const bb = pieceBBox(p, S);
+      let c = cols[0].used <= cols[1].used ? 0 : 1;
+      const fits = cc => cols[cc].used + bb.h <= budget && bb.w <= Math.max(colW[cc], 0) + (force ? 1e9 : 0);
+      if(!fits(c)){ c = 1 - c; if(!force && !fits(c)) return null; }
+      cols[c].list.push({p, bb});
+      cols[c].used += bb.h + gap;
+    }
+    for(let c=0;c<2;c++){
+      const cx = c===0 ? 8 + colW[0]/2 : ox + TW + gap + 8 + colW[1]/2;
+      let y = 10;
+      for(const it of cols[c].list){
+        it.p.x = (cx - ox)/S;
+        it.p.y = (y + it.bb.h/2 - oy)/S;
+        y += it.bb.h + gap;
+      }
+    }
+    return {ox, oy};
+  }
+}
+function scatterAll(){
+  for(const p of pieces){ p.locked = false; p.rot = randomRot(p); p.anim = null; p.wiggle = 0; p.flash = 0; }
+  layout();
+}
+
+/* ================= DRAWING ================= */
+const ctx = document.getElementById('cv').getContext('2d');
+function pathPoly(pts, S){
+  ctx.beginPath();
+  pts.forEach(([x,y],i) => i ? ctx.lineTo(x*S, y*S) : ctx.moveTo(x*S, y*S));
+  ctx.closePath();
+}
+function roundRect(x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x+r, y);
+  ctx.arcTo(x+w, y, x+w, y+h, r); ctx.arcTo(x+w, y+h, x, y+h, r);
+  ctx.arcTo(x, y+h, x, y, r); ctx.arcTo(x, y, x+w, y, r);
+  ctx.closePath();
+}
+function lighten(hex, amt){
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.min(255, (n>>16) + amt), g = Math.min(255, ((n>>8)&255) + amt), b = Math.min(255, (n&255) + amt);
+  return `rgb(${r},${g},${b})`;
+}
+function drawTray(t){
+  const {ox,oy,S} = view, F = 1.05*S, TW = 8*S;
+  roundRect(ox-F, oy-F, TW+2*F, TW+2*F, .7*S);
+  const g = ctx.createLinearGradient(ox-F, oy-F, ox+TW+F, oy+TW+F);
+  g.addColorStop(0,'#e2b273'); g.addColorStop(.5,'#c78f4f'); g.addColorStop(1,'#a97838');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.lineWidth = Math.max(2, S*.08); ctx.strokeStyle = '#8a5a28'; ctx.stroke();
+  roundRect(ox, oy, TW, TW, .18*S);
+  ctx.fillStyle = '#f7e6c0'; ctx.fill();
+  const g2 = ctx.createLinearGradient(0, oy, 0, oy+TW);
+  g2.addColorStop(0,'rgba(120,80,30,.13)'); g2.addColorStop(.14,'rgba(120,80,30,0)');
+  g2.addColorStop(.86,'rgba(120,80,30,0)'); g2.addColorStop(1,'rgba(120,80,30,.15)');
+  ctx.fillStyle = g2; ctx.fill();
+  ctx.strokeStyle = 'rgba(138,90,40,.5)'; ctx.lineWidth = Math.max(1.5, S*.05); ctx.stroke();
+  if(hintOn){
+    ctx.save();
+    ctx.translate(ox, oy);
+    for(const p of pieces){
+      if(p.locked) continue;
+      const active = p === (dragPiece || selected);
+      const a = active ? .3 + .16*Math.sin(t/220) : .32;
+      pathPoly(p.targetAbs, S);
+      ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.fill();
+      ctx.setLineDash([S*.22, S*.18]);
+      ctx.lineWidth = Math.max(1.2, S*.04);
+      ctx.strokeStyle = active ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.7)';
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.restore();
+  }
+}
+function drawPiece(p){
+  const {ox,oy,S} = view;
+  ctx.save();
+  ctx.translate(ox + p.x*S, oy + p.y*S);
+  let r = p.rot;
+  if(p.wiggle > 0) r += Math.sin(performance.now()/28) * 3.2 * p.wiggle;
+  ctx.rotate(r*Math.PI/180);
+  const lifted = (p === dragPiece);
+  if(lifted){ ctx.shadowColor='rgba(60,40,10,.42)'; ctx.shadowBlur=S*.55; ctx.shadowOffsetY=S*.2; }
+  else if(p.locked){ ctx.shadowColor='rgba(60,40,10,.18)'; ctx.shadowBlur=S*.2; ctx.shadowOffsetY=S*.08; }
+  pathPoly(p.local, S);
+  const g = ctx.createLinearGradient(0,-2.2*S,0,2.2*S);
+  g.addColorStop(0, lighten(p.color, 26)); g.addColorStop(1, p.color);
+  ctx.fillStyle = g; ctx.fill();
+  ctx.shadowColor='transparent'; ctx.shadowBlur=0; ctx.shadowOffsetY=0;
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = Math.max(1.5, S*.06); ctx.strokeStyle = p.dark; ctx.stroke();
+  if(p.flash > 0){
+    ctx.globalAlpha = Math.min(1, p.flash) * .65;
+    ctx.fillStyle = '#fff'; pathPoly(p.local, S); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  if(p === selected && !p.locked){
+    ctx.setLineDash([S*.24, S*.2]);
+    ctx.lineWidth = Math.max(2, S*.07);
+    ctx.strokeStyle = 'rgba(255,255,255,.95)';
+    pathPoly(p.local, S); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
+}
+function drawConfetti(){
+  for(const c of confetti){
+    ctx.save();
+    ctx.translate(c.x, c.y); ctx.rotate(c.rot);
+    ctx.globalAlpha = Math.max(0, Math.min(1, c.life/40));
+    ctx.fillStyle = c.color;
+    ctx.fillRect(-c.s/2, -c.s/2, c.s, c.s*.62);
+    ctx.restore();
+  }
+}
+function updateConfetti(){
+  for(const c of confetti){
+    c.x += c.vx; c.y += c.vy; c.vy += .12; c.rot += c.vr; c.life--;
+  }
+  confetti = confetti.filter(c => c.life > 0 && c.y < view.h + 40);
+}
+function burst(){
+  const colors = ['#43b649','#f78e1e','#ee4036','#ffd23f','#a03a2c','#6a4fc9','#3a7bd5','#ff8fc0'];
+  for(let i=0;i<150;i++){
+    confetti.push({
+      x: Math.random()*view.w, y: -20 - Math.random()*view.h*.4,
+      vx: (Math.random()-.5)*2.4, vy: 1 + Math.random()*2.5,
+      rot: Math.random()*Math.PI, vr: (Math.random()-.5)*.25,
+      s: 6 + Math.random()*8, color: colors[i % colors.length],
+      life: 160 + Math.random()*80
+    });
+  }
+}
+
+/* ================= GAME LOGIC ================= */
+const fmt = ms => { const s = Math.floor(ms/1000); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); };
+function updateHUD(){
+  const n = pieces.filter(p=>p.locked).length;
+  document.getElementById('progress').textContent = `Собрано: ${n} / 7`;
+  const b = document.getElementById('best');
+  if(bestMs){ b.style.display=''; b.textContent = '🏆 ' + fmt(bestMs); }
+}
+function trySnap(p){
+  const d = Math.hypot(p.x - p.tx, p.y - p.ty);
+  if(d < SNAP_DIST){
+    if(((p.rot - p.tRot) % p.sym + p.sym) % p.sym === 0){
+      p.anim = {t0: performance.now(), dur: 210, fx: p.x, fy: p.y, fr: p.rot};
+      p.locked = true;
+      p.flash = 1;
+      sSnap();
+      updateHUD();
+      clearTimeout(tipTimer);
+      document.getElementById('tip').classList.add('hide');
+      if(pieces.every(q=>q.locked)) onWin();
+      return true;
+    }else{
+      p.wiggle = 1; sNo();
+      return false;
+    }
+  }
+  return false;
+}
+function onWin(){
+  playing = false;
+  winTime = Date.now() - startTime;
+  sWin(); burst();
+  const t = fmt(winTime);
+  document.getElementById('winTime').textContent = t;
+  const rec = document.getElementById('winRecord');
+  if(!bestMs || winTime < bestMs){
+    bestMs = winTime;
+    try{ localStorage.setItem('tangramBest', String(winTime)); }catch(e){}
+    rec.style.display = '';
+    updateHUD();
+  }else rec.style.display = 'none';
+  setTimeout(()=>document.getElementById('winOverlay').classList.add('show'), 500);
+}
+let tipTimer = null;
+function restart(){
+  document.getElementById('winOverlay').classList.remove('show');
+  const tip = document.getElementById('tip');
+  tip.classList.remove('hide');
+  clearTimeout(tipTimer);
+  tipTimer = setTimeout(()=>tip.classList.add('hide'), 9000);
+  selected = null; dragPiece = null;
+  startTime = null; winTime = null; playing = true;
+  confetti = [];
+  scatterAll();
+  updateHUD();
+}
+function rotateSel(dir){
+  const p = selected;
+  if(!p || p.locked) return;
+  p.rot = ((p.rot + dir*ROT_STEP) % 360 + 360) % 360;
+  sRot();
+}
+
+/* ================= INPUT ================= */
+function toWorld(e){
+  const r = document.getElementById('cv').getBoundingClientRect();
+  return [ (e.clientX - r.left - view.ox)/view.S, (e.clientY - r.top - view.oy)/view.S ];
+}
+function hitPiece(wx, wy){
+  for(let i=pieces.length-1; i>=0; i--){
+    const p = pieces[i];
+    if(p.locked || p.anim) continue;
+    const a = -p.rot*Math.PI/180, c = Math.cos(a), s = Math.sin(a);
+    const dx = wx - p.x, dy = wy - p.y;
+    const lx = dx*c + dy*s, ly = -dx*s + dy*c;
+    let inside = false;
+    const pts = p.local, n = pts.length;
+    for(let i=0, j=n-1; i<n; j=i++){
+      const yi = pts[j][1], yj = pts[i][1];
+      if((yi>ly) !== (yj>ly) && lx < (pts[i][0]-pts[j][0])*(ly-yi)/(yj-yi)+pts[j][0]) inside = !inside;
+    }
+    if(inside) return p;
+  }
+  return null;
+}
+function clampPos(p){
+  const m = 6;
+  const x0 = (m - view.ox)/view.S, x1 = (view.w - m - view.ox)/view.S;
+  const y0 = (m - view.oy)/view.S, y1 = (view.h - m - view.oy)/view.S;
+  p.x = Math.max(x0, Math.min(x1, p.x));
+  p.y = Math.max(y0, Math.min(y1, p.y));
+}
+const cvEl = document.getElementById('cv');
+cvEl.addEventListener('pointerdown', e => {
+  if(dragId !== null) return;
+  const [wx, wy] = toWorld(e);
+  const p = hitPiece(wx, wy);
+  if(!p) return;
+  dragId = e.pointerId;
+  dragPiece = p; selected = p; moved = false;
+  downX = wx; downY = wy;
+  grabDX = wx - p.x; grabDY = wy - p.y;
+  if(e.pointerType === 'touch') grabDY += 1.1;   // lift piece above the finger
+  pieces.splice(pieces.indexOf(p), 1); pieces.push(p);   // on top
+  if(!startTime) startTime = Date.now();
+  sPick();
+  cvEl.setPointerCapture(e.pointerId);
+});
+cvEl.addEventListener('pointermove', e => {
+  if(e.pointerId !== dragId || !dragPiece) return;
+  const [wx, wy] = toWorld(e);
+  if(!moved && Math.hypot(wx-downX, wy-downY) > .22) moved = true;
+  if(moved){
+    dragPiece.x = wx - grabDX;
+    dragPiece.y = wy - grabDY;
+    clampPos(dragPiece);
+  }
+});
+function endDrag(e){
+  if(e.pointerId !== dragId) return;
+  const p = dragPiece;
+  dragId = null; dragPiece = null;
+  if(!p) return;
+  if(moved){ trySnap(p); }
+  else{
+    p.rot = (p.rot + ROT_STEP) % 360;
+    sRot();
+    trySnap(p);   // rotate next to its slot -> snaps in
+  }
+}
+cvEl.addEventListener('pointerup', endDrag);
+cvEl.addEventListener('pointercancel', endDrag);
+cvEl.addEventListener('contextmenu', e => e.preventDefault());
+
+/* ================= UI BUTTONS ================= */
+document.getElementById('rotL').onclick = () => rotateSel(-1);
+document.getElementById('rotR').onclick = () => rotateSel(1);
+document.getElementById('restart').onclick = restart;
+document.getElementById('againBtn').onclick = restart;
+document.getElementById('hintBtn').onclick = function(){
+  hintOn = !hintOn;
+  this.classList.toggle('on', hintOn);
+};
+document.getElementById('soundBtn').onclick = function(){
+  muted = !muted;
+  this.classList.toggle('off', muted);
+  this.textContent = muted ? '🔇' : '🔊';
+  if(!muted) sRot();
+};
+
+/* ================= MAIN LOOP ================= */
+function frame(t){
+  const dpr = window.devicePixelRatio || 1;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, view.w, view.h);
+  drawTray(t);
+  // snap animations
+  for(const p of pieces){
+    if(p.anim){
+      const k = Math.min(1, (t - p.anim.t0)/p.anim.dur);
+      const e = 1 - (1-k)*(1-k);
+      p.x = p.anim.fx + (p.tx - p.anim.fx)*e;
+      p.y = p.anim.fy + (p.ty - p.anim.fy)*e;
+      p.rot = p.anim.fr + (p.tRot - p.anim.fr)*e;
+      if(k >= 1){ p.anim = null; p.rot = p.tRot; p.x = p.tx; p.y = p.ty; }
+    }
+    if(p.wiggle > 0) p.wiggle = Math.max(0, p.wiggle - .05);
+    if(p.flash > 0) p.flash = Math.max(0, p.flash - .04);
+  }
+  for(const p of pieces) if(p.locked) drawPiece(p);
+  for(const p of pieces) if(!p.locked) drawPiece(p);
+  updateConfetti(); drawConfetti();
+  if(playing && startTime && !winTime){
+    document.getElementById('timer').textContent = '⏱ ' + fmt(Date.now() - startTime);
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ================= GO ================= */
+window.addEventListener('resize', () => { layout(); });
+restart();
+updateHUD();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
